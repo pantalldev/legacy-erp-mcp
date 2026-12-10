@@ -76,11 +76,21 @@ def to_base_units(qty: int | Decimal, uom: str) -> Decimal:
 
 
 def base_unit_name(sell_uom: str) -> str:
-    """The unit one base unit is called. PK3 sells packs of 3 'EA'; BX alone is a box."""
+    """What one base unit is called: the sell unit when it holds one (EA, GAL, BX),
+    otherwise 'EA' (PK3 is three EA, DZ is twelve EA)."""
     c = sell_uom.strip().upper()
-    if _UOM_PACK.match(c) or c == "DZ":
-        return "EA"
-    return c
+    return c if uom_factor(c) == 1 else "EA"
+
+
+def convert_from_base(base_qty: Decimal, unit: str, base_unit: str) -> Decimal:
+    """Express a base-unit quantity in `unit`. 'EA' is only accepted for items counted in EA."""
+    u = unit.strip().upper()
+    if u == base_unit:
+        return base_qty
+    if u in ("EA", "GAL", "BX", "PK") and u != base_unit:
+        raise MappingError(f"item is counted in {base_unit}, not {u}")
+    f = uom_factor(u)
+    return (base_qty / f).quantize(Decimal("0.01")).normalize()
 
 
 _WEIGHT_TO_KG = {
@@ -109,6 +119,21 @@ def normalize_order_no(raw: str) -> str:
     if not m:
         raise MappingError(f"not an order number {raw!r}")
     return f"SO-{m.group(1)}"
+
+
+def normalize_item_no(raw: str) -> str:
+    """'hw1001', 'HW 1001', 'hw-1001' -> 'HW-1001'."""
+    m = re.fullmatch(r"([A-Za-z]{2})\s*-?\s*(\d{4})", (raw or "").strip())
+    if not m:
+        raise MappingError(f"not an item number {raw!r}")
+    return f"{m.group(1).upper()}-{m.group(2)}"
+
+
+def normalize_invoice_no(raw: str) -> str:
+    m = re.fullmatch(r"(?i)(?:INV)?\s*-?\s*(\d{5})", (raw or "").strip())
+    if not m:
+        raise MappingError(f"not an invoice number {raw!r}")
+    return f"INV-{m.group(1)}"
 
 
 def extract_order_refs(text: str) -> list[str]:
