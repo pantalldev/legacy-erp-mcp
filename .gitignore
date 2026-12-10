@@ -16,3 +16,6 @@ var/
 *.sqlite3
 *.db
 evals/out/
+
+# private build instructions, kept out of the repo
+RUNBOOK.md

@@ -26,7 +26,8 @@ def main(argv: list[str] | None = None) -> None:
     if args.cmd == "serve":
         httpd = make_server(port=args.port, db_path=args.db, drop_dir=args.drop_dir, verbose=args.verbose)
         print(
-            f"fictional ERP listening on http://127.0.0.1:{httpd.server_address[1]}/erp/ws (synthetic data)"
+            f"fictional ERP listening on http://127.0.0.1:{httpd.server_address[1]}/erp/ws (synthetic data)",
+            flush=True,
         )
         with contextlib.suppress(KeyboardInterrupt):
             httpd.serve_forever()
