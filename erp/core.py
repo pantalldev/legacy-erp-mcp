@@ -35,9 +35,10 @@ class FaultConfig:
     fail_next: int = 0  # plain HTTP 500 HTML page, before any processing
     fail_ops: list[str] = field(default_factory=list)  # empty = any operation
     down: bool = False  # drop the connection without a response
-    slow_op: str = ""  # operation to slow down *after* it has committed
+    slow_op: str = ""  # operation to slow down
     slow_delay_s: float = 0.0
     slow_count: int = 0
+    slow_phase: str = "after"  # "after": commit, then reply late; "before": commit late too
     locks: dict[str, int] = field(default_factory=dict)  # order no -> attempts left (-1 = forever)
     partial_csv: bool = False  # next nightly inventory file is cut off mid-write
 

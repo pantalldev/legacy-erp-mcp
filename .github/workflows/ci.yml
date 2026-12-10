@@ -24,3 +24,13 @@ jobs:
           ruff format --check .
       - name: Unit tests
         run: pytest
+      - name: Evals (scripted, synthetic, no LLM) with quality gates
+        run: python -m evals.run --gate --out evals/out
+      - name: Mutation check (each weakened guard must turn a gate red)
+        run: python -m evals.mutation_check
+      - name: Upload eval report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-report
+          path: evals/out/

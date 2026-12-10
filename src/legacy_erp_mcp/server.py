@@ -62,7 +62,9 @@ def build_services(settings: Settings) -> Services:
     store = StateStore(settings.state_dir / "state.sqlite")
     approvals = ApprovalQueue(settings.state_dir / "approvals")
     tokens = ConfirmationTokens(settings.signing_key, settings.token_ttl_s)
-    writes = WriteService(client, repo, store, approvals, tokens, settings.approval_threshold)
+    writes = WriteService(
+        client, repo, store, approvals, tokens, settings.approval_threshold, settings.write_settle_s
+    )
     return Services(
         settings, client, repo, store, approvals, tokens, writes, RateLimiter(settings.rate_limit_per_min)
     )

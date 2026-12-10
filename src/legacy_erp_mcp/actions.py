@@ -61,6 +61,7 @@ class WriteService:
         approvals: ApprovalQueue,
         tokens: ConfirmationTokens,
         approval_threshold: Decimal,
+        settle_s: float = 10.0,
     ):
         self.client = client
         self.repo = repo
@@ -68,6 +69,7 @@ class WriteService:
         self.approvals = approvals
         self.tokens = tokens
         self.threshold = approval_threshold
+        self.settle_s = settle_s
         self._key_locks: dict[tuple[str, str], asyncio.Lock] = {}
 
     def _lock(self, who: ClientIdentity, key: str) -> asyncio.Lock:
@@ -270,6 +272,11 @@ class WriteService:
                     result = {"status": "created", "order_no": found, "value": str(value), "reconciled": True}
                     self.store.finish(who.client_id, idempotency_key, "completed", result)
                     return {**result, "idempotent_replay": True}
+                # Not there yet. The ERP may still be working on the first attempt, so do not
+                # re-send until the settle window since that attempt has passed.
+                wait = self.settle_s - (self.store.clock() - prior["updated"])
+                if wait > 0:
+                    raise self._unknown(wait)
             self.store.begin(who.client_id, idempotency_key, ph, tag)
             note_field = f"[{tag}] {notes.strip()}".strip()
             try:
@@ -293,19 +300,24 @@ class WriteService:
                     result = {"status": "created", "order_no": found, "value": str(value), "reconciled": True}
                     self.store.finish(who.client_id, idempotency_key, "completed", result)
                     return result
-                raise ToolFailure(
-                    "WRITE_OUTCOME_UNKNOWN",
-                    "The ERP did not confirm the order, and it could not be checked yet.",
-                    retryable=True,
-                    retry_after_s=2.0,
-                    hint="Retry with the SAME idempotency_key and confirmation_token. The server checks whether "
-                    "the order landed before it writes again, so a retry cannot create a duplicate.",
-                ) from e
+                raise self._unknown(self.settle_s) from e
             res = record(el)
             result = {"status": "created", "order_no": res["ORDER_NO"], "value": str(value)}
             self.store.finish(who.client_id, idempotency_key, "completed", result)
             self.repo.invalidate()
             return result
+
+    @staticmethod
+    def _unknown(wait_s: float) -> ToolFailure:
+        return ToolFailure(
+            "WRITE_OUTCOME_UNKNOWN",
+            "The ERP did not confirm the order, and it is not visible in the ERP yet.",
+            retryable=True,
+            retry_after_s=max(0.5, wait_s),
+            hint="Retry with the SAME idempotency_key and confirmation_token after retry_after_seconds. The "
+            "server looks for the order before it writes again, so a retry cannot create a duplicate "
+            "within the settle window. Tell the user the outcome is not yet known.",
+        )
 
     async def _find_order_by_tag(self, ent: m.CustomerEntity, tag: str) -> str | None:
         for cid in ent.erp_ids:

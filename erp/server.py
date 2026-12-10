@@ -102,17 +102,20 @@ class _Handler(BaseHTTPRequestHandler):
                 fail = False
         if fail:
             return self._send(500, ERROR_PAGE, "text/html")
+        with core.lock:
+            slow = f.slow_op == op and f.slow_count > 0
+            if slow:
+                f.slow_count -= 1
+            phase, delay = f.slow_phase, f.slow_delay_s
+        if slow and phase == "before":
+            time.sleep(delay)  # the ERP is busy: the work commits late, after the caller gave up
         try:
             out = soap.dispatch(core, op, params)
             status = 200
         except ErpFault as e:
             out, status = soap.fault(e.code, e.message), 500
-        with core.lock:
-            slow = f.slow_op == op and f.slow_count > 0
-            if slow:
-                f.slow_count -= 1
-        if slow:
-            time.sleep(f.slow_delay_s)  # the work is already committed; only the reply is late
+        if slow and phase == "after":
+            time.sleep(delay)  # the work is already committed; only the reply is late
         self._send(status, out, "text/xml; charset=ISO-8859-1")
 
 
@@ -125,6 +128,13 @@ class _ErpHTTPServer(ThreadingHTTPServer):
         self.core = core
         self.drop_dir = drop_dir
         self.verbose = verbose
+
+    def handle_error(self, request, client_address) -> None:
+        # a caller that timed out and hung up is normal here; anything else is still printed
+        import sys
+
+        if not isinstance(sys.exc_info()[1], ConnectionError):
+            super().handle_error(request, client_address)
 
 
 @dataclass

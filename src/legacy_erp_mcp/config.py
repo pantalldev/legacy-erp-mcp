@@ -56,6 +56,7 @@ class Settings:
     breaker_reset_s: float = 15.0
     token_ttl_s: int = 600
     log_level: str = "WARNING"
+    write_settle_s: float = 10.0
 
     @property
     def ws_url(self) -> str:
@@ -87,4 +88,5 @@ class Settings:
             breaker_reset_s=float(e.get("MCP_BREAKER_RESET_S", "15")),
             token_ttl_s=int(e.get("MCP_TOKEN_TTL_S", "600")),
             log_level=e.get("MCP_LOG_LEVEL", "WARNING").upper(),
+            write_settle_s=float(e.get("MCP_WRITE_SETTLE_S", "10")),
         )

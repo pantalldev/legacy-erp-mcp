@@ -357,3 +357,28 @@ def test_audit_records_every_call(h):
     h.run(lambda call: call("get_order", order_no="nonsense"))
     rows = h.svc.store.audit_rows()
     assert rows[-1]["outcome"] == "INVALID_ARGUMENT" and h.svc.store.verify_audit_chain()[0]
+
+
+def test_late_commit_inside_settle_window_is_not_resent(erp, tmp_path):
+    h = Harness(make_settings(erp, tmp_path, write_settle_s=5.0))
+    faults(erp, slow_op="CreateSalesOrder", slow_delay_s=1.0, slow_count=1, slow_phase="before")
+
+    async def go(call):
+        d = await call("create_sales_order", customer_id="C00023", lines=LINE, idempotency_key="k-0000020")
+        args = dict(
+            customer_id="C00023",
+            lines=LINE,
+            idempotency_key="k-0000020",
+            dry_run=False,
+            confirmation_token=d["confirmation_token"],
+        )
+        first = await call("create_sales_order", **args)  # times out at 0.5s; order not committed yet
+        second = await call("create_sales_order", **args)  # still not visible: must NOT re-send
+        await asyncio.sleep(0.8)  # the ERP commits at ~1.0s
+        third = await call("create_sales_order", **args)
+        return first, second, third
+
+    first, second, third = h.run(go)
+    assert first["error"]["code"] == second["error"]["code"] == "WRITE_OUTCOME_UNKNOWN"
+    assert third["status"] == "created" and third["reconciled"]
+    assert erp.core.stats["create_calls"] == 1 and erp.core.count_orders() == 41

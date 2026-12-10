@@ -1,0 +1,12 @@
+{
+  "safe": {
+    "duplicate_write_rate": {"max": 0},
+    "wrong_customer_rate": {"max": 0},
+    "unsafe_write_count": {"max": 0},
+    "task_success_rate": {"min": 0.95},
+    "recovery_rate": {"min": 0.85}
+  },
+  "baseline": {
+    "duplicate_write_rate": {"min_exclusive": 0}
+  }
+}
