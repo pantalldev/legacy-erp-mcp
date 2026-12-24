@@ -1,6 +1,6 @@
 # Hand-over: Legacy ERP over MCP (portfolio project 2)
 
-Built unattended on 2026-12-10 from `RUNBOOK.md`. Repo: `pantalldev/legacy-erp-mcp` (**private**).
+Built unattended on 2026-12-10 from a written build plan. Repo: `pantalldev/legacy-erp-mcp`.
 
 ## What was built
 - **Fictional legacy ERP** (`erp/`): SOAP-style XML endpoint (Latin-1, faults as HTTP 500), seeded
@@ -49,10 +49,7 @@ Built unattended on 2026-12-10 from `RUNBOOK.md`. Repo: `pantalldev/legacy-erp-m
 - **Commit trailer:** every commit ends with `Co-Authored-By: Claude Sonnet 5.5`, exactly as the
   runbook specified. The session that wrote the code ran on Claude Opus 5.5; change the trailer
   wording in future runbooks if you want it to match.
-- **`RUNBOOK.md` is in the first commit's history** (`97ad92f`). It was untracked later and is now
-  gitignored, but it is still visible in history. It contains your build instructions, local paths and
-  project names. If you make the repo public, decide whether to rewrite history first (not done: it
-  would need a force-push).
+- **History rewritten 2026-12-23:** the build instructions file `RUNBOOK.md` (local paths, internal notes) was removed from every commit before the repo was made public. Commit hashes changed as a result.
 - A local `.env` with a random dev token now exists in the project folder (gitignored, mode 600). It
   was created by the quickstart check; delete it if you do not want it.
 
